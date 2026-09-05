@@ -1630,7 +1630,7 @@ func applyClaudeHeadersWithDeviceProfile(
 	if preserveCallerFingerprint && advisorNeeded {
 		baseBetas = withClaudeAdvisorToolBeta(baseBetas)
 	}
-	if !claudeRequestSupportsEffort(body, nil) && !preserveThreadCapabilities {
+	if !confirmedClaudeCode && !claudeRequestSupportsEffort(body, nil) && !preserveThreadCapabilities {
 		baseBetas = withoutClaudeBeta(baseBetas, claudeEffortBeta)
 	}
 	existingSet := make(map[string]bool)
@@ -1733,6 +1733,20 @@ func applyClaudeHeadersWithDeviceProfile(
 		baseBetas = threadCapabilities
 	}
 	applyBetaHeader := func() {
+		// A confirmed native client sent the header it wanted; reshaping it here
+		// would turn passthrough into cloaking, so it returns before the uncloak
+		// strip and the native beta gating below.
+		if confirmedClaudeCode {
+			if gjson.GetBytes(body, "thinking.block_binding").Exists() {
+				baseBetas = withClaudeBetaAppended(baseBetas, claudeThinkingBindingBeta)
+			}
+			if strings.TrimSpace(baseBetas) == "" {
+				r.Header.Del("Anthropic-Beta")
+				return
+			}
+			r.Header.Set("Anthropic-Beta", baseBetas)
+			return
+		}
 		if wirePolicy.Uncloak {
 			baseBetas = withoutClaudeBeta(baseBetas, claudeCodeBeta)
 			baseBetas = withoutClaudeBeta(baseBetas, claudeOAuthBeta)
