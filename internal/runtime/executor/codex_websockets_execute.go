@@ -99,6 +99,7 @@ func (e *CodexWebsocketsExecutor) Execute(ctx context.Context, auth *cliproxyaut
 		_ = doc.Delete("safety_identifier")
 	}
 	ensureWebSearchToolForHistoryDoc(doc, opts.Headers)
+	stripCodexInternalMetadataForAPIKeyDoc(doc, auth, baseURL)
 	if !useSIWC {
 		normalizeCodexInstructionsDoc(doc, nativeRequest)
 		if helps.ResolveCodexDisableImageGenerationMode(e.cfg, auth) == config.DisableImageGenerationOff {
