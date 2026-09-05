@@ -2130,6 +2130,19 @@ func (m *Manager) executeMixedOnce(ctx context.Context, providers []string, req 
 			}
 			syncActiveAuth()
 			errExec = markUpstreamExecutionAttemptFromContext(execCtx, errExec)
+			for overloadAttempt := 0; errIntercept == nil && errExec != nil; overloadAttempt++ {
+				wait, okRetry := m.overloadRetryWait(execCtx, errExec, overloadAttempt)
+				if !okRetry {
+					break
+				}
+				logOverloadRetry(execCtx, auth, routeModel, overloadAttempt, m.overloadRetryConfig().Attempts, wait)
+				if !waitForOverloadRetry(execCtx, wait) {
+					break
+				}
+				resp, errExec = executor.Execute(execCtx, auth, execReq, execOpts)
+				syncActiveAuth()
+				errExec = markUpstreamExecutionAttemptFromContext(execCtx, errExec)
+			}
 			if errIntercept == nil && !executorReportsAntigravityBusinessAttempt(executor) && (errExec == nil || hasUpstreamExecutionAttempt(errExec)) {
 				recordRequestExecutedAuth(ctx, auth.ID)
 			}
@@ -3096,6 +3109,17 @@ func (m *Manager) executeStreamMixedOnce(ctx context.Context, providers []string
 			}
 		}
 		streamResult, errStream := m.executeStreamWithModelPoolAndAttemptHook(execCtx, executor, auth, provider, execReq, execOpts, routeModel, streamExecutionModel, models, pooled, aliasResult, routing, !homeMode || selection != nil, selection != nil, onHomeStreamAttempt)
+		for overloadAttempt := 0; errStream != nil; overloadAttempt++ {
+			wait, okRetry := m.overloadRetryWait(execCtx, errStream, overloadAttempt)
+			if !okRetry {
+				break
+			}
+			logOverloadRetry(execCtx, auth, routeModel, overloadAttempt, m.overloadRetryConfig().Attempts, wait)
+			if !waitForOverloadRetry(execCtx, wait) {
+				break
+			}
+			streamResult, errStream = m.executeStreamWithModelPoolAndAttemptHook(execCtx, executor, auth, provider, execReq, execOpts, routeModel, streamExecutionModel, models, pooled, aliasResult, routing, !homeMode || selection != nil, selection != nil, onHomeStreamAttempt)
+		}
 		if errStream != nil {
 			errStream = markAttemptProvider(errStream, provider)
 			if statusCodeFromError(errStream) == http.StatusPaymentRequired && auth != nil {
