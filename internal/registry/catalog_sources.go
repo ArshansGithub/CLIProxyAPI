@@ -76,6 +76,10 @@ func (u *catalogUpdater) configure(ctx context.Context, source string) {
 }
 
 func (u *catalogUpdater) configureWithProxy(ctx context.Context, source, proxyURL string) {
+	if !remoteModelRefreshEnabled && source != "disabled" {
+		log.Info("locked build: remote model catalog refresh disabled; using embedded snapshot")
+		source = "disabled"
+	}
 	proxyKey := ""
 	if isRemoteCatalogSource(source) {
 		proxyKey = strings.TrimSpace(proxyURL)
