@@ -59,6 +59,9 @@ const (
 	LevelXHigh ThinkingLevel = "xhigh"
 	// LevelMax sets maximum thinking effort on models that support it.
 	LevelMax ThinkingLevel = "max"
+	// LevelUltra is the Codex tier above max ("maximum reasoning with automatic
+	// task delegation"), advertised by GPT-6 Sol/Astra and GPT-5.6 Sol/Terra.
+	LevelUltra ThinkingLevel = "ultra"
 )
 
 // ThinkingConfig represents a unified thinking configuration.
