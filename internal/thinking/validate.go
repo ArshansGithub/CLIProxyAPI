@@ -124,6 +124,14 @@ func ValidateConfig(config ThinkingConfig, modelInfo *registry.ModelInfo, fromFo
 		}
 	}
 
+	// no-substitution: refuse an explicit cross-family effort the model does not
+	// offer before it can be clamped; the same-wire model-family clamp (Kimi behind
+	// the Claude wire) stays a kept conversion.
+	if config.Mode == ModeLevel && originalMode == ModeLevel && config.Level != LevelNone && config.Level != LevelAuto &&
+		len(support.Levels) > 0 && !isLevelSupported(string(config.Level), support.Levels) &&
+		allowClampUnsupported && !sameFamily && RefuseUnsupportedEffort() {
+		return nil, refuseEffort(toFormat, modelInfo.ID, strings.ToLower(string(config.Level)), normalizeLevels(support.Levels))
+	}
 	if config.Mode == ModeLevel && toHasLevelSupport && (originalMode == ModeBudget || allowClampUnsupported) {
 		config.Level = ClampLevel(config.Level, modelInfo, toFormat)
 	}
