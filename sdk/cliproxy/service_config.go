@@ -285,6 +285,7 @@ func (s *Service) applyConfigRuntime(ctx context.Context, commit configCommit, s
 	s.applyCacheKeepaliveConfig(cfg)
 	s.applyCacheStatsConfig(cfg)
 	s.applyEffortPinConfig(cfg)
+	s.applyNoSubstitutionConfig(cfg)
 	if ctx.Err() == nil && s.hooks.OnConfigApplied != nil {
 		s.hooks.OnConfigApplied(s, cfg)
 	}
