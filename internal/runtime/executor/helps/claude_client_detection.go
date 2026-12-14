@@ -335,9 +335,14 @@ func measuredClaudeCodeHaiku55HelperSessionMatches(headers http.Header, payload 
 	if errUnmarshal := json.Unmarshal([]byte(userID.String()), &identityMap); errUnmarshal != nil {
 		return false
 	}
-	for key := range identityMap {
+	for key, value := range identityMap {
 		switch key {
 		case "device_id", "account_uuid", "session_id", "parent_session_id":
+		case "cc_entrypoint":
+			// Claude Code 2.1.346 adds the app name here on gateway requests.
+			if !isClaudeUserIDEntrypoint(value) {
+				return false
+			}
 		default:
 			return false
 		}
@@ -517,9 +522,17 @@ func measuredClaudeCodeHelperSessionMatches(headers http.Header, payload []byte)
 	// in 2.1.220, 2.1.221 and 2.1.227 alike, so parent_session_id is a legitimate
 	// optional trailing key for sub-agent and forked sessions. Rejecting it would
 	// cloak the helper requests those sessions issue.
+	//
+	// Claude Code 2.1.346 appends cc_entrypoint (measured last, after session_id)
+	// on requests through a gateway; after parent_session_id is the same append.
 	identityRaw := []byte(userID.String())
 	if !claudeJSONObjectHasKeys(identityRaw, []string{"device_id", "account_uuid", "session_id"}) &&
-		!claudeJSONObjectHasKeys(identityRaw, []string{"device_id", "account_uuid", "session_id", "parent_session_id"}) {
+		!claudeJSONObjectHasKeys(identityRaw, []string{"device_id", "account_uuid", "session_id", "parent_session_id"}) &&
+		!claudeJSONObjectHasKeys(identityRaw, []string{"device_id", "account_uuid", "session_id", "cc_entrypoint"}) &&
+		!claudeJSONObjectHasKeys(identityRaw, []string{"device_id", "account_uuid", "session_id", "parent_session_id", "cc_entrypoint"}) {
+		return false
+	}
+	if entrypoint := ojson.GetBytesNoCopy(identityRaw, "cc_entrypoint"); entrypoint.Exists() && !isClaudeUserIDEntrypoint(json.RawMessage(entrypoint.Raw)) {
 		return false
 	}
 	return headerValue(headers, ClaudeCodeSessionHeader) == ojson.GetBytesNoCopy(identityRaw, "session_id").String()
@@ -750,4 +763,23 @@ func headerContainsClaudeCodeBeta(headers http.Header) bool {
 		}
 	}
 	return false
+}
+
+// isClaudeUserIDEntrypoint reports whether a metadata.user_id cc_entrypoint
+// value has the shape Claude Code sends: a short lowercase app name such as
+// "cli" or "sdk-cli".
+func isClaudeUserIDEntrypoint(raw json.RawMessage) bool {
+	var entrypoint string
+	if errUnmarshal := json.Unmarshal(raw, &entrypoint); errUnmarshal != nil {
+		return false
+	}
+	if entrypoint == "" || len(entrypoint) > 32 {
+		return false
+	}
+	for _, r := range entrypoint {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+			return false
+		}
+	}
+	return true
 }
