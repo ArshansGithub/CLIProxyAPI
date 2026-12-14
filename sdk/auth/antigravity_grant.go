@@ -11,6 +11,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -183,7 +184,7 @@ func AntigravityOAuthClient(client *http.Client) (*http.Client, func()) {
 	if !ok && rt != nil {
 		return &isolated, func() {}
 	}
-	owned := &http.Transport{}
+	owned := egress.GuardTransport(&http.Transport{}, "antigravity.grant")
 	if base != nil {
 		owned = base.Clone()
 	}

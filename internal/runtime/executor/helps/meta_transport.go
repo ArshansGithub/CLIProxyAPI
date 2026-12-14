@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
@@ -62,7 +63,7 @@ const (
 // identities never share a TCP/TLS connection, mirroring official Muse Code CLI
 // (which compiles reqwest without HTTP/2 and advertises ALPN=[http/1.1]).
 var (
-	metaFallbackBaseTransport = &http.Transport{}
+	metaFallbackBaseTransport = egress.GuardTransport(&http.Transport{}, "meta.fallback")
 	metaTransports            = NewTransportCache[metaTransportKey](metaTransportCacheCapacity)
 )
 

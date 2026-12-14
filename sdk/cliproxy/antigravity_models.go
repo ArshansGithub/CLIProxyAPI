@@ -24,6 +24,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/antigravitycatalog"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
@@ -2120,7 +2121,7 @@ func newAntigravityAICodeProbeTokenClient(proxyURL string) (*http.Client, func()
 				// Always construct an isolated HTTP/1.1 transport even when an embedder replaces
 				// http.DefaultTransport with a non-*http.Transport RoundTripper, so refresh_token
 				// exchanges never fall back to Transport: nil.
-				transport = &http.Transport{
+				transport = egress.GuardTransport(&http.Transport{
 					Proxy: http.ProxyFromEnvironment,
 					DialContext: (&net.Dialer{
 						Timeout:   30 * time.Second,
@@ -2130,10 +2131,10 @@ func newAntigravityAICodeProbeTokenClient(proxyURL string) (*http.Client, func()
 					IdleConnTimeout:       90 * time.Second,
 					TLSHandshakeTimeout:   10 * time.Second,
 					ExpectContinueTimeout: 1 * time.Second,
-				}
+				}, "antigravity.models refresh")
 			}
 		} else {
-			transport = &http.Transport{}
+			transport = egress.GuardTransport(&http.Transport{}, "antigravity.models refresh")
 		}
 	}
 	var protocols http.Protocols

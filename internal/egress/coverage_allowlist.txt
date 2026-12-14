@@ -46,3 +46,20 @@ internal/store/gitstore.go
 internal/store/objectstore.go
 internal/store/postgresstore.go
 internal/util/ssh_helper.go
+#
+# v8.1.25. Each of these builds a fallback transport that is wrapped in
+# egress.GuardTransport on the same statement (antigravity auth, grounding,
+# grant and model probes, the Meta fallback base, the object-store refresh
+# journal), or wraps its fallback dial in egress.GuardDialContext on top of a
+# Transport.Clone that keeps the gate's Proxy hook (codex refresh journal).
+# internal/home/aicode_token_response.go reuses the Home Redis dialer for the
+# Antigravity aicode token query; Home mode is refused under the tag.
+internal/auth/antigravity/auth.go
+internal/auth/codex/refresh_journal.go
+internal/home/aicode_token_response.go
+internal/runtime/executor/helps/antigravity_grounding_urls.go
+internal/runtime/executor/helps/meta_transport.go
+internal/store/object_refresh_journal.go
+sdk/auth/antigravity_grant.go
+sdk/auth/antigravity_models.go
+sdk/cliproxy/antigravity_models.go

@@ -13,6 +13,7 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
@@ -79,7 +80,7 @@ func newAntigravityGroundingHTTP11Client(ctx context.Context, cfg *config.Config
 		if defaultTr, ok := http.DefaultTransport.(*http.Transport); ok && defaultTr != nil {
 			client.Transport = defaultTr.Clone()
 		} else {
-			client.Transport = &http.Transport{}
+			client.Transport = egress.GuardTransport(&http.Transport{}, "antigravity.grounding")
 		}
 	}
 	cleanup := func() {}

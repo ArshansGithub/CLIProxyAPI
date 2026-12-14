@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/ojson"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 )
 
 // RefreshJournal records consumption before sending a refresh grant. Claims never
@@ -476,9 +477,9 @@ func cloneIsolatedRefreshTransport(base http.RoundTripper, activeConn *atomic.Po
 			return wrapConn(conn, errDial)
 		}
 	} else {
-		dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+		dial := egress.GuardDialContext((&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext, "codex.refresh dial")
 		cloned.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			conn, errDial := dialer.DialContext(ctx, network, addr)
+			conn, errDial := dial(ctx, network, addr)
 			return wrapConn(conn, errDial)
 		}
 	}

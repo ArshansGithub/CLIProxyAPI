@@ -27,6 +27,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	log "github.com/sirupsen/logrus"
@@ -1019,7 +1020,7 @@ func newAntigravityAuthHTTPClient(cfg *config.Config) *http.Client {
 	if base != nil {
 		owned = base.Clone()
 	} else {
-		owned = &http.Transport{}
+		owned = egress.GuardTransport(&http.Transport{}, "antigravity.auth http1")
 	}
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)

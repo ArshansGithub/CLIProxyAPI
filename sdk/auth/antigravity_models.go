@@ -19,6 +19,7 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/antigravitycatalog"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
 	log "github.com/sirupsen/logrus"
@@ -407,10 +408,10 @@ func newAntigravityProbeTransport(proxyURL string) (*http.Transport, error) {
 	}
 	if transport == nil {
 		if mode != proxyutil.ModeInherit || http.DefaultTransport == nil {
-			transport = &http.Transport{}
+			transport = egress.GuardTransport(&http.Transport{}, "antigravity.models probe")
 		} else if base, ok := http.DefaultTransport.(*http.Transport); ok {
 			if base == nil {
-				transport = &http.Transport{}
+				transport = egress.GuardTransport(&http.Transport{}, "antigravity.models probe")
 			} else {
 				transport = base.Clone()
 			}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -138,10 +139,10 @@ func newSingleAttemptObjectTransport() *http.Transport {
 		cloned.DisableKeepAlives = true
 		return cloned
 	}
-	return &http.Transport{
+	return egress.GuardTransport(&http.Transport{
 		Proxy:             http.ProxyFromEnvironment,
 		DisableKeepAlives: true,
-	}
+	}, "objectstore.refresh-journal")
 }
 
 func (s *ObjectTokenStore) singleAttemptObjectRequest(ctx context.Context, method, key string, headers http.Header, data []byte) (*http.Response, error) {
