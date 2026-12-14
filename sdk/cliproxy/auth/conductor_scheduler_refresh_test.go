@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/registry"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/executor"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 type schedulerProviderTestExecutor struct {
@@ -90,6 +91,171 @@ func TestManager_RefreshAuthUnauthorizedFailureStopsAutoRefreshRetry(t *testing.
 	}
 }
 
+func TestManager_TerminalOAuthFailure_ReturnsTerminalAuthError(t *testing.T) {
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name     string
+		selector Selector
+	}{
+		{name: "fast_path_round_robin", selector: &RoundRobinSelector{}},
+		{name: "legacy_path_nil_selector", selector: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manager := NewManager(nil, tc.selector, nil)
+			manager.RegisterExecutor(unauthorizedRefreshTestExecutor{
+				schedulerProviderTestExecutor: schedulerProviderTestExecutor{provider: "codex"},
+			})
+
+			authID := "unauthorized-terminal-" + tc.name
+			healthyID := "healthy-" + tc.name
+			auth := &Auth{
+				ID:       authID,
+				Provider: "codex",
+				Metadata: map[string]any{
+					"email": "x@example.com",
+				},
+			}
+			if _, errRegister := manager.Register(ctx, auth); errRegister != nil {
+				t.Fatalf("register auth: %v", errRegister)
+			}
+			registry.GetGlobalRegistry().RegisterClient(authID, "codex", []*registry.ModelInfo{{ID: "any-model"}})
+			t.Cleanup(func() {
+				registry.GetGlobalRegistry().UnregisterClient(authID)
+				registry.GetGlobalRegistry().UnregisterClient(healthyID)
+			})
+
+			manager.refreshAuth(ctx, auth.ID)
+
+			_, _, _, errPick := manager.pickNextMixed(ctx, []string{"codex"}, "any-model", cliproxyexecutor.Options{}, nil)
+			if errPick == nil {
+				t.Fatal("expected pick error for terminal unauthorized auth")
+			}
+			if !IsTerminalAuthError(errPick) {
+				t.Fatalf("expected IsTerminalAuthError to be true, got %T: %v", errPick, errPick)
+			}
+			var authErr *Error
+			if !errors.As(errPick, &authErr) || authErr == nil {
+				t.Fatalf("expected *Error, got %T: %v", errPick, errPick)
+			}
+			if authErr.Retryable {
+				t.Fatal("expected Retryable to be false for terminal unauthorized auth")
+			}
+			if authErr.StatusCode() != http.StatusServiceUnavailable {
+				t.Fatalf("status = %d, want %d", authErr.StatusCode(), http.StatusServiceUnavailable)
+			}
+
+			// Negative case: adding a healthy credential allows selection to succeed.
+			healthy := &Auth{ID: healthyID, Provider: "codex", Status: StatusActive}
+			if _, errRegisterHealthy := manager.Register(ctx, healthy); errRegisterHealthy != nil {
+				t.Fatalf("register healthy auth: %v", errRegisterHealthy)
+			}
+			registry.GetGlobalRegistry().RegisterClient(healthyID, "codex", []*registry.ModelInfo{{ID: "any-model"}})
+			picked, _, _, errPickHealthy := manager.pickNextMixed(ctx, []string{"codex"}, "any-model", cliproxyexecutor.Options{}, nil)
+			if errPickHealthy != nil {
+				t.Fatalf("expected healthy pick to succeed, got: %v", errPickHealthy)
+			}
+			if picked == nil || picked.ID != healthyID {
+				t.Fatalf("expected picked auth %q, got: %v", healthyID, picked)
+			}
+		})
+	}
+}
+
+func TestManager_QuotaCooldown_DoesNotClassifyAsTerminalAuth(t *testing.T) {
+	ctx := context.Background()
+	manager := NewManager(nil, &RoundRobinSelector{}, nil)
+	manager.RegisterExecutor(schedulerProviderTestExecutor{provider: "codex"})
+
+	auth := &Auth{
+		ID:          "quota-cooldown-auth",
+		Provider:    "codex",
+		Unavailable: true,
+		Quota: QuotaState{
+			Exceeded:      true,
+			Reason:        "credential_quota",
+			NextRecoverAt: time.Now().Add(time.Minute),
+		},
+	}
+	if _, errRegister := manager.Register(ctx, auth); errRegister != nil {
+		t.Fatalf("register auth: %v", errRegister)
+	}
+	registry.GetGlobalRegistry().RegisterClient(auth.ID, "codex", []*registry.ModelInfo{{ID: "model-cooldown"}})
+	t.Cleanup(func() {
+		registry.GetGlobalRegistry().UnregisterClient(auth.ID)
+	})
+
+	_, _, _, errPick := manager.pickNextMixed(ctx, []string{"codex"}, "model-cooldown", cliproxyexecutor.Options{}, nil)
+	if errPick == nil {
+		t.Fatal("expected pick error for cooling auth")
+	}
+	if IsTerminalAuthError(errPick) {
+		t.Fatalf("expected IsTerminalAuthError to be false for quota cooldown, got true")
+	}
+}
+
+func TestManager_TerminalOAuthFailure_OverridesPreexistingModelStateError(t *testing.T) {
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name     string
+		selector Selector
+	}{
+		{name: "fast_path_round_robin", selector: &RoundRobinSelector{}},
+		{name: "legacy_path_nil_selector", selector: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manager := NewManager(nil, tc.selector, nil)
+			manager.RegisterExecutor(unauthorizedRefreshTestExecutor{
+				schedulerProviderTestExecutor: schedulerProviderTestExecutor{provider: "codex"},
+			})
+
+			authID := "unauthorized-stale-model-" + tc.name
+			auth := &Auth{
+				ID:       authID,
+				Provider: "codex",
+				ModelStates: map[string]*ModelState{
+					"any-model": {
+						LastError: &Error{Code: "rate_limit_exceeded", Message: "historical rate limit", HTTPStatus: http.StatusTooManyRequests},
+						UpdatedAt: time.Now().Add(-10 * time.Minute),
+					},
+				},
+				Metadata: map[string]any{
+					"email": "x@example.com",
+				},
+			}
+			if _, errRegister := manager.Register(ctx, auth); errRegister != nil {
+				t.Fatalf("register auth: %v", errRegister)
+			}
+			registry.GetGlobalRegistry().RegisterClient(authID, "codex", []*registry.ModelInfo{{ID: "any-model"}})
+			t.Cleanup(func() {
+				registry.GetGlobalRegistry().UnregisterClient(authID)
+			})
+
+			// Trigger unauthorized refresh failure.
+			manager.refreshAuth(ctx, auth.ID)
+
+			_, _, _, errPick := manager.pickNextMixed(ctx, []string{"codex"}, "any-model", cliproxyexecutor.Options{}, nil)
+			if errPick == nil {
+				t.Fatal("expected pick error for terminal unauthorized auth")
+			}
+			if !IsTerminalAuthError(errPick) {
+				t.Fatalf("expected IsTerminalAuthError to be true, got %T: %v", errPick, errPick)
+			}
+			cause := errors.Unwrap(errPick)
+			if cause == nil {
+				t.Fatal("expected non-nil cause")
+			}
+			if !strings.Contains(cause.Error(), "unauthorized") {
+				t.Fatalf("expected cause to contain unauthorized OAuth error, got: %v", cause)
+			}
+			if strings.Contains(cause.Error(), "historical rate limit") {
+				t.Fatalf("expected cause NOT to be masked by historical model error, got: %v", cause)
+			}
+		})
+	}
+}
+
 func TestManager_RefreshSchedulerEntry_RebuildsSupportedModelSetAfterModelRegistration(t *testing.T) {
 	ctx := context.Background()
 
@@ -155,6 +321,105 @@ func TestManager_RefreshSchedulerEntry_RebuildsSupportedModelSetAfterModelRegist
 				t.Fatalf("pickSingle() after refresh auth = %v, want %q", got, auth.ID)
 			}
 		})
+	}
+}
+
+func TestManager_DevinPublishedRoutesRequireExactSelectionWhenNeeded(t *testing.T) {
+	manager := NewManager(nil, &RoundRobinSelector{}, nil)
+	auth := &Auth{ID: t.Name(), Provider: "devin"}
+	reg := registry.GetGlobalRegistry()
+	reg.RegisterClient(auth.ID, auth.Provider, []*registry.ModelInfo{
+		{ID: "devin/swe-2", SourceModelID: "devin/swe-2"},
+		{ID: "exact(high)", SourceModelID: "devin/swe-2"},
+	})
+	t.Cleanup(func() { reg.UnregisterClient(auth.ID) })
+
+	for _, tc := range []struct {
+		model      string
+		routeAware bool
+		supported  bool
+	}{
+		{model: "devin/swe-2(medium-fast)", supported: true},
+		{model: "exact(high)", routeAware: true, supported: true},
+		{model: "exact", routeAware: true},
+		{model: "exact(low)", routeAware: true},
+		{model: "unrelated"},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			if got := manager.routeAwareSelectionRequired(auth, tc.model); got != tc.routeAware {
+				t.Fatalf("route-aware selection = %t, want %t", got, tc.routeAware)
+			}
+			if got := manager.authSupportsRouteModel(reg, auth, tc.model); got != tc.supported {
+				t.Fatalf("credential supports request = %t, want %t", got, tc.supported)
+			}
+		})
+	}
+}
+
+func TestManager_AuthSupportsExactSuffixedOpenAICompatModel(t *testing.T) {
+	manager := NewManager(nil, &RoundRobinSelector{}, nil)
+	reg := registry.GetGlobalRegistry()
+	auth := &Auth{
+		ID:       t.Name() + "/compat",
+		Provider: "openai-compatible-suffixed",
+		Status:   StatusActive,
+	}
+	manager.executors[auth.Provider] = schedulerTestExecutor{provider: auth.Provider}
+	if _, errReg := manager.Register(context.Background(), auth); errReg != nil {
+		t.Fatalf("register auth: %v", errReg)
+	}
+	reg.RegisterClient(auth.ID, auth.Provider, []*registry.ModelInfo{
+		{ID: "auto(medium)"},
+	})
+	t.Cleanup(func() { reg.UnregisterClient(auth.ID) })
+
+	for _, tc := range []struct {
+		model string
+		want  bool
+	}{
+		{model: "auto(medium)", want: true},
+		{model: "auto", want: false},
+		{model: "auto(high)", want: false},
+	} {
+		if got := manager.authSupportsRouteModel(reg, auth, tc.model); got != tc.want {
+			t.Fatalf("authSupportsRouteModel(%q) = %t, want %t", tc.model, got, tc.want)
+		}
+	}
+
+	selected, _, errLegacy := manager.pickNextLegacy(context.Background(), auth.Provider, "auto(medium)", cliproxyexecutor.Options{}, nil)
+	if errLegacy != nil || selected == nil || selected.ID != auth.ID {
+		t.Fatalf("pickNextLegacy(auto(medium)) = (%v, %v), want %q", selected, errLegacy, auth.ID)
+	}
+	selectedMixed, _, _, errMixed := manager.pickNextMixedLegacy(context.Background(), []string{auth.Provider}, "auto(medium)", cliproxyexecutor.Options{}, nil)
+	if errMixed != nil || selectedMixed == nil || selectedMixed.ID != auth.ID {
+		t.Fatalf("pickNextMixedLegacy(auto(medium)) = (%v, %v), want %q", selectedMixed, errMixed, auth.ID)
+	}
+}
+
+func TestManager_DevinNativeRoutePreservesMixedSchedulerOrder(t *testing.T) {
+	const model = "devin/swe-2"
+	manager := NewManager(nil, &RoundRobinSelector{}, nil)
+	reg := registry.GetGlobalRegistry()
+	for _, provider := range []string{"devin", "claude"} {
+		manager.executors[provider] = schedulerTestExecutor{provider: provider}
+		id := t.Name() + "/" + provider
+		info := &registry.ModelInfo{ID: model}
+		if provider == "devin" {
+			info.SourceModelID = model
+		}
+		reg.RegisterClient(id, provider, []*registry.ModelInfo{info})
+		t.Cleanup(func() { reg.UnregisterClient(id) })
+		if _, errRegister := manager.Register(t.Context(), &Auth{ID: id, Provider: provider}); errRegister != nil {
+			t.Fatal(errRegister)
+		}
+	}
+
+	providers := []string{"devin", "claude"}
+	for _, want := range providers {
+		_, _, got, errPick := manager.pickNextMixed(t.Context(), providers, model+"(high)", cliproxyexecutor.Options{}, nil)
+		if errPick != nil || got != want {
+			t.Fatalf("selected provider = %q, error = %v, want %q", got, errPick, want)
+		}
 	}
 }
 

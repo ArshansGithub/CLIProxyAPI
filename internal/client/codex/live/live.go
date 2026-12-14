@@ -4,7 +4,6 @@ package live
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,13 +15,15 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/clienterror"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/logging"
-	"github.com/router-for-me/CLIProxyAPI/v7/internal/runtime/executor/helps"
-	"github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/auth"
-	coreexecutor "github.com/router-for-me/CLIProxyAPI/v7/sdk/cliproxy/executor"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -42,6 +43,30 @@ var liveProtocolHeaders = []string{
 	"OpenAI-Organization",
 	"OpenAI-Project",
 	"X-Oai-Attestation",
+}
+
+type mediaRelaySession interface {
+	AcceptUpstreamAnswer(context.Context, string) (string, error)
+	SetCallID(string)
+	SetCloseHandler(func(string))
+	Close() error
+	CloseWithReason(string) error
+}
+
+type mediaRelayFactory interface {
+	NewSession(context.Context, string, mediaSessionRoute) (mediaRelaySession, string, error)
+}
+
+type mediaSessionRoute struct {
+	proxyURL   string
+	credential string
+	authIndex  string
+}
+
+type mediaSessionLimiter struct {
+	mu     sync.Mutex
+	limit  int
+	active int
 }
 
 // Handler forwards Codex live session requests through the shared auth scheduler.
@@ -98,7 +123,7 @@ func (h *Handler) UpdateConfig(cfg *config.Config) error {
 	var relay mediaRelayFactory
 	var relayErr error
 	if relayConfig.Enabled {
-		relay, relayErr = newPionMediaRelayWithLimiter(relayConfig, h.mediaLimiter)
+		relay, relayErr = newMediaRelay(relayConfig, h.mediaLimiter)
 	}
 	h.mediaRelay = relay
 	h.mediaRelayErr = relayErr
@@ -218,6 +243,7 @@ func (h *Handler) Handle(c *gin.Context) {
 		Headers:         liveSelectionHeaders(c),
 		OriginalRequest: body,
 	}
+	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, selectionOpts.Headers, body, nil)
 	selection, selected, errSelect := h.selectOAuth(ctx, model, selectionOpts)
 	if errSelect != nil {
 		writeSelectionError(c, errSelect)
@@ -229,6 +255,19 @@ func (h *Handler) Handle(c *gin.Context) {
 		}
 		writeLiveError(c, http.StatusServiceUnavailable, "Codex auth unavailable")
 		return
+	}
+	if selection != nil && selection.CanonicalSessionID != "" {
+		meta := logging.GetClientRequestMetadata(ctx)
+		meta.SessionID = selection.CanonicalSessionID
+		if selection.ParentSessionID != "" {
+			meta.ParentSessionID = selection.ParentSessionID
+		} else {
+			meta.ParentSessionID = ""
+		}
+		if meta.SessionID == meta.ParentSessionID {
+			meta.ParentSessionID = ""
+		}
+		ctx = logging.WithClientRequestMetadata(ctx, meta)
 	}
 
 	if selection != nil {
@@ -401,7 +440,14 @@ func (h *Handler) Handle(c *gin.Context) {
 	sessionStored := false
 	if success && h.sessions != nil {
 		if callID != "" {
-			session := liveSession{authID: selected.ID, model: model, media: mediaSession}
+			clientMeta := logging.GetClientRequestMetadata(ctx)
+			session := liveSession{
+				authID:          selected.ID,
+				model:           model,
+				media:           mediaSession,
+				sessionID:       clientMeta.SessionID,
+				parentSessionID: clientMeta.ParentSessionID,
+			}
 			session.ownerPrincipal, session.ownerProvider = requestOwner(c)
 			if principal, ok := c.Get(ClientSecretPrincipalContextKey); ok {
 				session.clientSecretPrincipal, _ = principal.(string)

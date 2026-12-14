@@ -2,9 +2,13 @@ package helps
 
 import (
 	"errors"
+	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 )
 
 type cacheKey struct {
@@ -168,5 +172,335 @@ func TestNewTransportCacheDefaultsCapacity(t *testing.T) {
 		if cache.capacity != DefaultTransportCacheCapacity {
 			t.Fatalf("NewTransportCache(%d).capacity = %d, want %d", capacity, cache.capacity, DefaultTransportCacheCapacity)
 		}
+	}
+}
+
+func TestTransportCacheCloseKeyAndCloseMatching(t *testing.T) {
+	cache := NewTransportCache[cacheKey](8)
+	build := func() (*http.Transport, error) { return &http.Transport{}, nil }
+
+	cache.Get(cacheKey{"auth-1", "p1"}, build)
+	cache.Get(cacheKey{"auth-1", "p2"}, build)
+	cache.Get(cacheKey{"auth-2", "p1"}, build)
+	if got := cache.Len(); got != 3 {
+		t.Fatalf("Len() = %d, want 3", got)
+	}
+
+	// Close non-existent key
+	if closed := cache.CloseKey(cacheKey{"auth-nonexistent", ""}); closed {
+		t.Fatal("expected CloseKey on missing entry to return false")
+	}
+
+	// Close specific key
+	if closed := cache.CloseKey(cacheKey{"auth-2", "p1"}); !closed {
+		t.Fatal("expected CloseKey on existing entry to return true")
+	}
+	if got := cache.Len(); got != 2 {
+		t.Fatalf("Len() after CloseKey = %d, want 2", got)
+	}
+
+	// Close matching all auth-1
+	closedCount := cache.CloseMatching(func(key cacheKey) bool {
+		return key.scope == "auth-1"
+	})
+	if closedCount != 2 {
+		t.Fatalf("CloseMatching closed %d entries, want 2", closedCount)
+	}
+	if got := cache.Len(); got != 0 {
+		t.Fatalf("Len() after CloseMatching = %d, want 0", got)
+	}
+
+	// Nil cache safety
+	var nilCache *TransportCache[cacheKey]
+	if nilCache.CloseKey(cacheKey{}) {
+		t.Fatal("expected CloseKey on nil cache to return false")
+	}
+	if nilCache.CloseMatching(func(cacheKey) bool { return true }) != 0 {
+		t.Fatal("expected CloseMatching on nil cache to return 0")
+	}
+}
+
+func TestTransportCacheEvictionClosesIdleConnections(t *testing.T) {
+	cache := NewTransportCache[cacheKey](2)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	build := func() (*http.Transport, error) {
+		return &http.Transport{}, nil
+	}
+
+	// Fill 2 entries
+	t1, err1 := cache.Get(cacheKey{"auth-1", ""}, build)
+	if err1 != nil {
+		t.Fatal(err1)
+	}
+	_, err2 := cache.Get(cacheKey{"auth-2", ""}, build)
+	if err2 != nil {
+		t.Fatal(err2)
+	}
+
+	// Make request with t1 to establish an idle connection
+	c1 := &http.Client{Transport: t1}
+	resp, errReq := c1.Get(srv.URL)
+	if errReq != nil {
+		t.Fatal(errReq)
+	}
+	_ = resp.Body.Close()
+
+	// Push 3rd entry: t1 should be evicted and its idle connections closed
+	_, err3 := cache.Get(cacheKey{"auth-3", ""}, build)
+	if err3 != nil {
+		t.Fatal(err3)
+	}
+
+	if cache.Contains(cacheKey{"auth-1", ""}) {
+		t.Fatal("expected auth-1 to be evicted from cache")
+	}
+	if !cache.Contains(cacheKey{"auth-2", ""}) || !cache.Contains(cacheKey{"auth-3", ""}) {
+		t.Fatal("expected auth-2 and auth-3 to remain in cache")
+	}
+}
+
+func TestTransportCacheBuilderPanicReleasesMutex(t *testing.T) {
+	cache := NewTransportCache[cacheKey](4)
+	key := cacheKey{"auth-panic", ""}
+
+	func() {
+		defer func() {
+			if r := recover(); r == nil {
+				t.Fatal("expected panic from builder to propagate")
+			}
+		}()
+		_, _ = cache.Get(key, func() (*http.Transport, error) {
+			panic("builder boom")
+		})
+	}()
+
+	if got := cache.Len(); got != 0 {
+		t.Fatalf("Len() after panicked build = %d, want 0", got)
+	}
+
+	transport, err := cache.Get(key, func() (*http.Transport, error) {
+		return &http.Transport{}, nil
+	})
+	if err != nil || transport == nil {
+		t.Fatalf("Get() after recovered builder panic = (%p, %v), want usable cache", transport, err)
+	}
+}
+
+func TestTransportCachePurgeRetiresEntries(t *testing.T) {
+	cache := NewTransportCache[cacheKey](4)
+	key := cacheKey{"auth-purge", ""}
+
+	_, err := cache.Get(key, func() (*http.Transport, error) {
+		return &http.Transport{}, nil
+	})
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	entry := cache.items[key].Value.(*transportCacheEntry[cacheKey])
+	cache.Purge()
+	if !entry.retired.Load() {
+		t.Fatal("expected Purge() to mark removed entry as retired")
+	}
+}
+
+func TestTransportCacheGetDoesNotBlockConcurrentOpsDuringBuild(t *testing.T) {
+	cache := NewTransportCache[cacheKey](8)
+	hitKey := cacheKey{"auth-hit", ""}
+	resetKey := cacheKey{"auth-reset", ""}
+	slowKey := cacheKey{"auth-slow", ""}
+	otherMissKey := cacheKey{"auth-other", ""}
+
+	hitTransport, errHitInit := cache.Get(hitKey, func() (*http.Transport, error) {
+		return &http.Transport{}, nil
+	})
+	if errHitInit != nil {
+		t.Fatalf("seed hitKey error = %v", errHitInit)
+	}
+	if _, errResetInit := cache.Get(resetKey, func() (*http.Transport, error) {
+		return &http.Transport{}, nil
+	}); errResetInit != nil {
+		t.Fatalf("seed resetKey error = %v", errResetInit)
+	}
+
+	buildEntered := make(chan struct{})
+	releaseBuild := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseBuild) }) }
+
+	var slowTransport *http.Transport
+	var errSlow error
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		slowTransport, errSlow = cache.Get(slowKey, func() (*http.Transport, error) {
+			close(buildEntered)
+			<-releaseBuild
+			return &http.Transport{}, nil
+		})
+	}()
+	defer func() {
+		release()
+		wg.Wait()
+	}()
+
+	<-buildEntered
+
+	opErrCh := make(chan error, 1)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		gotHit, errHit := cache.Get(hitKey, func() (*http.Transport, error) {
+			return nil, errors.New("unexpected rebuild on cache hit")
+		})
+		if errHit != nil || gotHit != hitTransport {
+			opErrCh <- errors.New("concurrent Get hit failed")
+			return
+		}
+		gotOther, errOther := cache.Get(otherMissKey, func() (*http.Transport, error) {
+			return &http.Transport{}, nil
+		})
+		if errOther != nil || gotOther == nil {
+			opErrCh <- errors.New("concurrent Get miss failed")
+			return
+		}
+		if closed := cache.CloseMatching(func(k cacheKey) bool { return k.scope == resetKey.scope }); closed != 1 {
+			opErrCh <- errors.New("concurrent CloseMatching did not close expected entry")
+			return
+		}
+		cache.Purge()
+		opErrCh <- nil
+	}()
+
+	select {
+	case errOp := <-opErrCh:
+		if errOp != nil {
+			t.Fatal(errOp)
+		}
+	case <-time.After(1 * time.Second):
+		t.Fatal("concurrent Get/CloseMatching/Purge blocked while another Get build() was running")
+	}
+
+	release()
+	wg.Wait()
+
+	if errSlow != nil || slowTransport == nil {
+		t.Fatalf("slow Get() = (%p, %v), want non-nil transport and nil error", slowTransport, errSlow)
+	}
+	if !cache.Contains(slowKey) {
+		t.Fatal("expected slowKey to be cached after build completed")
+	}
+}
+
+func TestTransportCacheGetDoubleCheckReturnsWinnerAndClosesDuplicate(t *testing.T) {
+	cache := NewTransportCache[cacheKey](4)
+	key := cacheKey{"auth-race", ""}
+
+	idleCh := make(chan struct{})
+	closedCh := make(chan struct{})
+	var idleOnce sync.Once
+	var closedOnce sync.Once
+
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		switch state {
+		case http.StateIdle:
+			idleOnce.Do(func() { close(idleCh) })
+		case http.StateClosed:
+			closedOnce.Do(func() { close(closedCh) })
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+
+	buildEntered := make(chan struct{})
+	releaseBuild := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseBuild) }) }
+
+	dupTransport := &http.Transport{}
+	defer dupTransport.CloseIdleConnections()
+
+	slowDone := make(chan struct{})
+	var slowGot *http.Transport
+	var errSlow error
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer close(slowDone)
+		slowGot, errSlow = cache.Get(key, func() (*http.Transport, error) {
+			client := &http.Client{Transport: dupTransport}
+			resp, errReq := client.Get(srv.URL)
+			if errReq != nil {
+				return nil, errReq
+			}
+			_, _ = io.Copy(io.Discard, resp.Body)
+			if errClose := resp.Body.Close(); errClose != nil {
+				return nil, errClose
+			}
+			<-idleCh
+			close(buildEntered)
+			<-releaseBuild
+			return dupTransport, nil
+		})
+	}()
+	defer func() {
+		release()
+		wg.Wait()
+	}()
+
+	select {
+	case <-buildEntered:
+	case <-slowDone:
+		t.Fatalf("slow Get() exited before entering build barrier: (%p, %v)", slowGot, errSlow)
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for slow build to establish idle connection")
+	}
+
+	winnerTransport := &http.Transport{}
+	fasterDone := make(chan struct{})
+	var fastGot *http.Transport
+	var errFast error
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		fastGot, errFast = cache.Get(key, func() (*http.Transport, error) {
+			return winnerTransport, nil
+		})
+		close(fasterDone)
+	}()
+
+	select {
+	case <-fasterDone:
+	case <-time.After(1 * time.Second):
+		t.Fatal("second Get() for same key blocked while first build() was running")
+	}
+	if errFast != nil || fastGot != winnerTransport {
+		t.Fatalf("fast Get() = (%p, %v), want (%p, nil)", fastGot, errFast, winnerTransport)
+	}
+
+	release()
+	wg.Wait()
+
+	if errSlow != nil || slowGot != winnerTransport {
+		t.Fatalf("slow Get() = (%p, %v), want winner (%p, nil)", slowGot, errSlow, winnerTransport)
+	}
+	if gotLen := cache.Len(); gotLen != 1 {
+		t.Fatalf("cache.Len() = %d, want 1", gotLen)
+	}
+
+	select {
+	case <-closedCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected duplicate transport idle connection to be closed on double-check hit")
 	}
 }

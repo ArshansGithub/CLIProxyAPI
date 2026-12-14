@@ -1,0 +1,22 @@
+# Hosts that appear as literals in scanned packages but are deliberately NOT
+# admitted by the egress policy. Format: host  # reason
+github.com                     # plugin store / release feeds; locked build never installs plugins
+api.github.com                 # panel and plugin release lookups; compiled out under locked
+raw.githubusercontent.com      # remote model catalog (internal/registry updaters); locked build uses the embedded snapshot
+models.router-for.me           # remote model catalog mirror (internal/registry updaters); same
+registry.npmjs.org             # xAI Grok CLI version poll (internal/runtime/executor/helps/xai_version.go), boot plus every 3h with or without an xAI credential; refused, the built-in fallback version is used
+cpamc.router-for.me            # unverified management-panel fallback host; compiled out under locked
+app.devin.ai                   # Devin OAuth authorize page the user's browser opens (internal/auth/devin); the proxy never fetches it
+antigravity-hub-auto-updater-974169037036.us-central1.run.app  # antigravity version-manifest host; code has a built-in fallback, not a provider API
+aiplatform.                    # Vertex multi-region prefix of fmt.Sprintf("https://aiplatform.%s.rep.googleapis.com") for location us/eu (gemini_vertex_executor.go, helps/vertex_openapi.go, v8.0.44); refused, no Vertex credential is configured
+...                             # not a host: doc-comment example in internal/runtime/executor/xai_executor_request.go showing a JSON field rewrite ("https://...")
+aicode.googleapis.com          # Antigravity aicode API (internal/auth/antigravity/constants.go, v8.1.25); refused, no Antigravity credential is configured; register with cloudcode-pa when one is
+businessaicode.googleapis.com  # Antigravity business aicode API (same file); refused for the same reason
+preprod-aicode.sandbox.googleapis.com  # Antigravity pre-production endpoint (same file); never admitted
+api.individual.githubcopilot.com  # Copilot provider API (internal/auth/copilot, v8.1.25); refused: Copilot login needs github.com and api.github.com, which the locked build refuses, and no Copilot credential is configured
+api.                           # not a host: prefix of "https://api." + host for the Copilot business and enterprise API hosts (internal/auth/copilot/client.go); refused with the Copilot provider
+ai.google.dev                  # help-link text matched in Antigravity quota error messages (helps/antigravity_rpc_error.go); never requested
+ai.studio                      # same quota error message markers; never requested
+aistudio.google.com            # same quota error message markers; never requested
+one.google.com                 # same quota error message markers; never requested
+myaccount.google.com           # Google account connections page named in Google Ultra re-consent messages (internal/auth/googleultra/constants.go); never requested
