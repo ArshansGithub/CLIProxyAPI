@@ -1606,7 +1606,7 @@ func applyClaudeHeadersWithDeviceProfile(
 		if advisorNeeded {
 			baseBetas = withClaudeAdvisorToolBeta(baseBetas)
 		}
-		willMergePassthroughFirstParty := isAnthropicBase && !countTokens && !helperProfile && !wirePolicy.Uncloak && !wirePolicy.ExplicitNever && !helps.IsClaudeProbeOrHelperRequest(body) && (applyCLIFingerprint || useOAuthBetas)
+		willMergePassthroughFirstParty := claudeCompleteConfirmedPassthrough && isAnthropicBase && !countTokens && !helperProfile && !wirePolicy.Uncloak && !wirePolicy.ExplicitNever && !helps.IsClaudeProbeOrHelperRequest(body) && (applyCLIFingerprint || useOAuthBetas)
 		// Measured Haiku helper requests already carry their own cache-ttl beta
 		// choice (omitting extended-cache-ttl on 2.1.220/2.1.280/2.1.321 probes/title
 		// helpers), while helpers arriving via ANTHROPIC_BASE_URL still need
@@ -1976,7 +1976,7 @@ func applyClaudeHeadersWithDeviceProfile(
 	// passthrough). Real Claude Code omits these when ANTHROPIC_BASE_URL points
 	// to a proxy. Unconfirmed caller values are never forwarded; CPA sets
 	// authoritative defaults instead.
-	if isAnthropicBase && !countTokens && !helperProfile && !wirePolicy.Uncloak && !wirePolicy.ExplicitNever && !helps.IsClaudeProbeOrHelperRequest(body) {
+	if isAnthropicBase && !countTokens && !helperProfile && !wirePolicy.Uncloak && !wirePolicy.ExplicitNever && !helps.IsClaudeProbeOrHelperRequest(body) && (!confirmedClaudeCode || claudeCompleteConfirmedPassthrough) {
 		isSubagent := helps.IsClaudeSubagentRequest(incomingHeaders, body)
 		if !isSubagent && r.Header.Get("X-Claude-Code-Request-Class") == "" {
 			r.Header.Set("X-Claude-Code-Request-Class", "main")

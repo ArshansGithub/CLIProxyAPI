@@ -169,6 +169,9 @@ func TestClaudeExecutor_CloakedSDKCLIFirstPartySignals_Issue8693(t *testing.T) {
 }
 
 func TestClaudeExecutor_PassthroughRestoresFirstPartySignalsAndContinuity_Issue8693(t *testing.T) {
+	if !claudeCompleteConfirmedPassthrough {
+		t.Skip("the fork passes a confirmed native client through as itself (claude_executor_native_passthrough.go)")
+	}
 	helps.ResetClaudeDiagnosticsForTest()
 	t.Cleanup(helps.ResetClaudeDiagnosticsForTest)
 
@@ -458,6 +461,9 @@ func TestClaudeExecutor_FirstPartySignalBoundaries_Issue8693(t *testing.T) {
 	})
 
 	t.Run("payload config filtering diagnostics keeps billing turn continuity across turns", func(t *testing.T) {
+		if !claudeCompleteConfirmedPassthrough {
+			t.Skip("the fork passes a confirmed native client through as itself (claude_executor_native_passthrough.go)")
+		}
 		var seenBodies [][]byte
 		var seenHeaders []http.Header
 		reqIndex := 0
@@ -639,6 +645,9 @@ func TestClaudeExecutor_FirstPartySignalBoundaries_Issue8693(t *testing.T) {
 	})
 
 	t.Run("passthrough with thread preserves caller capabilities and first-party beta order", func(t *testing.T) {
+		if !claudeCompleteConfirmedPassthrough {
+			t.Skip("the fork passes a confirmed native client through as itself (claude_executor_native_passthrough.go)")
+		}
 		var seenHeaders http.Header
 		var seenBody []byte
 		transport := roundTripperFunc(func(req *http.Request) (*http.Response, error) {

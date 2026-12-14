@@ -106,6 +106,9 @@ func TestClaudeWireHeaders_Issue8842_LowercaseAndOrder(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			if !claudeCompleteConfirmedPassthrough && strings.HasPrefix(tc.name, "passthrough native") {
+				t.Skip("the fork passes a confirmed native client through as itself (claude_executor_native_passthrough.go)")
+			}
 			var wireNames []string
 			transport := roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 				reqCopy := req.Clone(req.Context())
@@ -233,6 +236,9 @@ func TestClaudeAnthropicBetaOrder_Issue8842_Native21321Captures(t *testing.T) {
 
 	for _, tc := range passthroughCases {
 		t.Run(tc.name, func(t *testing.T) {
+			if !claudeCompleteConfirmedPassthrough {
+				t.Skip("the fork passes a confirmed native client through as itself (claude_executor_native_passthrough.go)")
+			}
 			var seenHeaders http.Header
 			transport := roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 				seenHeaders = req.Header.Clone()
