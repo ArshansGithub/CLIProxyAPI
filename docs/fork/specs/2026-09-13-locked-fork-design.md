@@ -194,6 +194,9 @@ internal/registry/snapshot/MODELS_VERSION   # source URL, fetched-at, sha256 eac
 `make refresh-models`: fetch both files from the upstream models repo (this target
 is the one place the build tooling, not the binary, talks to that host), show a
 unified diff against the snapshot, wait for `y`, then overwrite and update the pin.
+`REF=<commit>` pins the upstream revision read; `ONLY=<ids>` adds just those
+models' rows to the existing groups and refuses to change any existing row, for
+when the full remote files need code newer than the build's base tag.
 
 ## 7. Repository layout and workflow
 
