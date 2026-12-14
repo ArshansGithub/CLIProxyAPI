@@ -137,8 +137,8 @@ func TestResolveClaudeDeviceProfileLocalAdoptsNewerPatchAboveFloor(t *testing.T)
 	headers := claudeDeviceHeaders("claude-cli/2.1.322 (external, cli)")
 
 	profile := resolveClaudeDeviceProfileLocal(auth, "api-key", headers, nil)
-	if profile.UserAgent != "claude-cli/2.1.281 (external, cli)" {
-		t.Fatalf("profile above the floor = %#v, want the client's own 2.1.281 user agent", profile)
+	if profile.UserAgent != "claude-cli/2.1.322 (external, cli)" {
+		t.Fatalf("profile above the floor = %#v, want the client's own 2.1.322 user agent", profile)
 	}
 }
 
@@ -532,11 +532,14 @@ func TestResolveClaudeDeviceProfileNewerSubclientDoesNotReadCLIBucket(t *testing
 					if errSDK != nil {
 						t.Fatalf("ResolveClaudeDeviceProfileRequired(sdk-cli %s) error = %v", headerCase.label, errSDK)
 					}
-					if sdkProfile.UserAgent != defaultClaudeFingerprintUserAgent {
-						t.Fatalf("sdk-cli (%s) fallback UserAgent = %q, want clean baseline %q without cli agent-sdk", headerCase.label, sdkProfile.UserAgent, defaultClaudeFingerprintUserAgent)
+					// The fork's baseline is a floor (fc55c2171), so a newer sdk-cli
+					// client keeps its own user agent; what this test guards is that
+					// it never reads the cli bucket's agent-sdk extension.
+					if want := "claude-cli/2.1.331 (external, sdk-cli)"; sdkProfile.UserAgent != want {
+						t.Fatalf("sdk-cli (%s) UserAgent = %q, want the client's own %q without cli agent-sdk", headerCase.label, sdkProfile.UserAgent, want)
 					}
-					if sdkProfile.Version() != "2.1.321" {
-						t.Fatalf("sdkProfile.Version() = %q, want 2.1.321", sdkProfile.Version())
+					if sdkProfile.Version() != "2.1.331" {
+						t.Fatalf("sdkProfile.Version() = %q, want 2.1.331", sdkProfile.Version())
 					}
 				})
 			}

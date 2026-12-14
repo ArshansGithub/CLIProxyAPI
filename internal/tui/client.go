@@ -1340,7 +1340,7 @@ func (c *Client) GetCacheSession(id string) (*CacheSessionDetail, error) {
 	if id == "" {
 		return nil, fmt.Errorf("session id is required")
 	}
-	data, code, err := c.doRequest("GET", "/v0/management/cache-stats/sessions/"+url.PathEscape(id), nil)
+	data, code, _, err := c.doRequest("GET", "/v0/management/cache-stats/sessions/"+url.PathEscape(id), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1359,7 +1359,7 @@ func (c *Client) GetCacheSession(id string) (*CacheSessionDetail, error) {
 
 // ResetCacheStats clears all collected cache statistics.
 func (c *Client) ResetCacheStats() (int, error) {
-	data, code, err := c.doRequest("DELETE", "/v0/management/cache-stats", nil)
+	data, code, _, err := c.doRequest("DELETE", "/v0/management/cache-stats", nil)
 	if err != nil {
 		return 0, err
 	}

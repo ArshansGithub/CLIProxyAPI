@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	translatorcommon "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/common"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -443,6 +444,9 @@ func TestIssue7749AntigravityFailedRequestRecordsRefreshedAccessTokenInMarkResul
 }
 
 func TestIssue7749EnsureAccessTokenPreservesContextValuesAndExcludesRequestProxy(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	resetAntigravityRefreshGroupForTest()
 	t.Cleanup(resetAntigravityRefreshGroupForTest)
 	resetAntigravityCreditsRetryState()
@@ -1598,6 +1602,9 @@ func TestIssue7749PrepareHttpRequestPersistsRefreshedToken(t *testing.T) {
 }
 
 func TestIssue7749PrepareRequestAuthProjectDiscoveryExcludesRequestProxy(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	resetAntigravityCreditsRetryState()
 	t.Cleanup(resetAntigravityCreditsRetryState)
 

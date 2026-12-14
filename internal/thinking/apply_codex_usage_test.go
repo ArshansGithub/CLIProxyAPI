@@ -483,7 +483,16 @@ func TestApplyThinkingLogsExecutionProvider(t *testing.T) {
 			if got := doc.Get("reasoning.effort").String(); got != tc.wantEffort {
 				t.Errorf("reasoning.effort = %q, want %q", got, tc.wantEffort)
 			}
-			entries := hook.AllEntries()
+			// The fork logs a suffix that overrides the caller's effort at Warn
+			// (13587a7b3); the Debug trail is upstream's and stays two lines.
+			var entries []*log.Entry
+			for _, entry := range hook.AllEntries() {
+				if entry.Level == log.DebugLevel {
+					entries = append(entries, entry)
+				} else if entry.Data["provider"] != tc.provider {
+					t.Errorf("%q provider = %v, want %q", entry.Message, entry.Data["provider"], tc.provider)
+				}
+			}
 			if len(entries) != 2 || entries[0].Message != tc.wantSourceLog || entries[1].Message != processedLog {
 				t.Fatalf("expected %q and %q, got %v", tc.wantSourceLog, processedLog, entries)
 			}

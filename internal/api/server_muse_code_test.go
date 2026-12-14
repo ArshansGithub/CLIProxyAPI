@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	proxyconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/lockedbuild"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -430,6 +431,9 @@ func TestHomeCodexBucketsAndPrecedenceForOAuthSettings(t *testing.T) {
 }
 
 func TestMuseCodeModelsSupportsHomeModeOAuthSettingsHotReloadAndPluginInterceptor(t *testing.T) {
+	if lockedbuild.Enabled {
+		t.Skip("the locked build refuses Home mode")
+	}
 	previousHome := home.Current()
 	home.ClearCurrent()
 	t.Cleanup(func() { home.SetCurrent(previousHome) })

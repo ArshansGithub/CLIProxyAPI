@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
@@ -407,6 +408,9 @@ func doMetaProxyReq(t *testing.T, client *http.Client, rawURL string) {
 }
 
 func TestNewMetaHTTPClient_HTTPConnectProxy_ALPNPoolIsolationAndEviction(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	ResetMetaTransports()
 	t.Cleanup(ResetMetaTransports)
 
@@ -526,6 +530,9 @@ func TestNewMetaHTTPClient_HTTPConnectProxy_ALPNPoolIsolationAndEviction(t *test
 }
 
 func TestNewMetaHTTPClient_SOCKS5HProxy_ALPNPoolIsolationAndEviction(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	ResetMetaTransports()
 	t.Cleanup(ResetMetaTransports)
 
@@ -618,6 +625,9 @@ func TestNewMetaHTTPClient_SOCKS5HProxy_ALPNPoolIsolationAndEviction(t *testing.
 }
 
 func TestNewMetaHTTPClient_ProxyPrecedenceAndEnvProxyAndDirectBypass(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	ResetMetaTransports()
 	t.Cleanup(ResetMetaTransports)
 
@@ -722,6 +732,9 @@ func TestNewMetaHTTPClient_ProxyPrecedenceAndEnvProxyAndDirectBypass(t *testing.
 }
 
 func TestMetaHTTPClientEnvProxyHelper(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	if os.Getenv("META_ENV_PROXY_HELPER") != "1" {
 		return
 	}

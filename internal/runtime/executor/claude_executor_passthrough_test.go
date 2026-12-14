@@ -24,12 +24,12 @@ func TestClaudeExecutor_ConfirmedNativeSubagentAndProbeKeepCallerTTLAndBetas(t *
 	const userID = `{"device_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","account_uuid":"","session_id":"11111111-2222-4333-8444-555555555555"}`
 	confirmedHeaders := func(betas string) http.Header {
 		return http.Header{
-			"User-Agent":                  {"claude-cli/2.1.280 (external, cli)"},
+			"User-Agent":                  {"claude-cli/2.1.321 (external, cli)"},
 			"X-App":                       {"cli"},
 			"Anthropic-Beta":              {betas},
 			"X-Claude-Code-Session-Id":    {sessionID},
-			"X-Stainless-Package-Version": {"0.112.1"},
-			"X-Stainless-Runtime-Version": {"v26.3.0"},
+			"X-Stainless-Package-Version": {"0.128.0"},
+			"X-Stainless-Runtime-Version": {"v26.12.1"},
 			"X-Stainless-Os":              {"MacOS"},
 			"X-Stainless-Arch":            {"arm64"},
 		}

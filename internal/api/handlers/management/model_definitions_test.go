@@ -282,6 +282,9 @@ func TestRefreshModelDefinitions_UpdatesCatalogAndReportsChangedProviders(t *tes
 }
 
 func TestRefreshModelDefinitions_UsesConfiguredProxy(t *testing.T) {
+	if lockedbuild.Enabled {
+		t.Skip("the locked build serves the embedded model snapshot and refuses catalog refresh")
+	}
 	modelsDir := filepath.Join("..", "..", "..", "registry", "models")
 	baseModels, errReadModels := os.ReadFile(filepath.Join(modelsDir, "models.json"))
 	if errReadModels != nil {
@@ -583,6 +586,9 @@ func TestGetStaticModelDefinitions_V8MergesDiscoveredCandidatesLeavingV0Unchange
 }
 
 func TestGetStaticModelDefinitions_V8ReturnsAntigravityCandidatesWhenStaticCatalogEmpty(t *testing.T) {
+	if lockedbuild.Enabled {
+		t.Skip("the locked build serves the embedded model snapshot and refuses catalog refresh")
+	}
 	modelsDir := filepath.Join("..", "..", "..", "registry", "models")
 	baseModels, errRead := os.ReadFile(filepath.Join(modelsDir, "models.json"))
 	if errRead != nil {

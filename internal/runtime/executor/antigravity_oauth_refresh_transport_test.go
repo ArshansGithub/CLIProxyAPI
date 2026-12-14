@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
 	"golang.org/x/net/http2"
@@ -281,6 +282,9 @@ func TestAntigravityRefreshTokenSingleFlightAlignsUserAgentOnHTTP11Server(t *tes
 }
 
 func TestAntigravityRefreshTokenSingleFlightHTTP11NoALPNViaCONNECTProxy(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	server, captured, mu, _ := startAntigravityOAuthRefreshTLSServer(t, true)
 	proxySrv, targets, targetsMu := startLocalHTTPConnectProxy(t, server.Listener.Addr().String())
 
@@ -629,6 +633,9 @@ func startBlackholeSOCKS5GreetingProxy(t *testing.T) (addr string, greetingRead 
 }
 
 func TestAntigravityFetchProjectIDSOCKS5CancellationClosesProxyConn(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	for _, scheme := range []string{"socks5", "socks5h"} {
 		scheme := scheme
 		t.Run(scheme, func(t *testing.T) {
@@ -701,6 +708,9 @@ func TestAntigravityFetchProjectIDSOCKS5CancellationClosesProxyConn(t *testing.T
 }
 
 func TestAntigravityRefreshTokenSingleFlightSOCKS5CancellationClosesProxyConn(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	for _, scheme := range []string{"socks5", "socks5h"} {
 		scheme := scheme
 		t.Run(scheme, func(t *testing.T) {

@@ -112,7 +112,9 @@ func allowProxyTestHost(t *testing.T) {
 	// The proxy host is admitted too: since the egress gate checks the host a
 	// forward proxy socket goes to, a test proxy at proxy.example.com must be
 	// listed like a real one would be via proxy-url or extra-allow.
-	egress.SetConfigWithBuiltin(nil, []string{"example.com", "proxy.example.com"})
+	// Every parallel test installs this same set, so their writes to the
+	// process-global policy cannot race to a narrower one.
+	egress.SetConfigWithBuiltin(nil, append(egress.BuiltinHosts(), "example.com", "proxy.example.com"))
 }
 
 func TestBuildHTTPTransportHTTPProxy(t *testing.T) {
@@ -1332,6 +1334,7 @@ func TestBuildHTTPTransportSOCKS5DialContextHonorsDeadline(t *testing.T) {
 
 func TestBuildHTTPTransportSOCKS5HTTPClientDoCancellationClosesProxyConn(t *testing.T) {
 	t.Parallel()
+	allowProxyTestHost(t)
 
 	for _, scheme := range []string{"socks5", "socks5h"} {
 		scheme := scheme

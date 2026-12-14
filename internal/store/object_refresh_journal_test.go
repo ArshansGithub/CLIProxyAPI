@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 )
 
 func TestObjectRefreshJournalConditionalCreation(t *testing.T) {
@@ -286,6 +287,9 @@ func TestObjectRefreshReleaseDoesNotRetryOrDeleteSuccessorClaim(t *testing.T) {
 }
 
 func TestObjectRefreshJournalHonorsEnvironmentProxy(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, append(egress.BuiltinHosts(), "s3-proxy-only.invalid"))
 	if os.Getenv("CLIPROXY_TEST_OBJECT_PROXY") == "1" {
 		ctx := context.Background()
 		store, errNew := NewObjectTokenStore(ObjectStoreConfig{

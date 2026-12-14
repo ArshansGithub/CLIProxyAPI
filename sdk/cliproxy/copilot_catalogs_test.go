@@ -15,6 +15,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/lockedbuild"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	sdkauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
@@ -35,6 +36,9 @@ func useCopilotTestModels(t *testing.T) {
 
 func copilotTestPublisher(t *testing.T) func([]*registry.ModelInfo) {
 	t.Helper()
+	if lockedbuild.Enabled {
+		t.Skip("the locked build serves the embedded model snapshot and refuses catalog refresh; these tests publish their Copilot catalog that way")
+	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "internal", "registry", "models"))
 	if err != nil {
 		t.Fatal(err)

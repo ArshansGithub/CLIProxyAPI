@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/lockedbuild"
 )
 
 func TestCatalogFetcherSources(t *testing.T) {
@@ -752,8 +754,14 @@ func TestReadCatalogSourceProxyHandling(t *testing.T) {
 			if !ok || transport == nil {
 				t.Fatalf("client.Transport = %T, want non-nil *http.Transport for %q", client.Transport, mode)
 			}
+			// The egress gate installs a Proxy hook even in direct mode; it must route
+			// an admitted destination with no forward proxy.
+			egress.SetConfigWithBuiltin(nil, []string{"direct-target.example"})
 			if transport.Proxy != nil {
-				t.Fatalf("expected transport.Proxy == nil for %q mode", mode)
+				probe, _ := http.NewRequest(http.MethodGet, "https://direct-target.example/", nil)
+				if proxyURL, errProxy := transport.Proxy(probe); errProxy != nil || proxyURL != nil {
+					t.Fatalf("Proxy hook for %q mode = (%v, %v), want a direct connection", mode, proxyURL, errProxy)
+				}
 			}
 		}
 	})
@@ -796,6 +804,9 @@ func TestReadCatalogSourceProxyHandling(t *testing.T) {
 }
 
 func TestRefreshModelCatalogsUsesActiveUpdaterProxyAtomicallyOnConcurrentReload(t *testing.T) {
+	if lockedbuild.Enabled {
+		t.Skip("the locked build serves the embedded model snapshot and refuses catalog refresh")
+	}
 	oldModels := getModels()
 	oldCodex, _ := GetCodexClientModelsSnapshot()
 	oldDevin, _ := GetDevinModelsSnapshot()

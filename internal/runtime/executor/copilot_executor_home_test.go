@@ -14,6 +14,7 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/lockedbuild"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -48,6 +49,9 @@ func (d copilotHomeDispatcher) RPopAuth(context.Context, string, string, http.He
 }
 
 func TestCopilotHomeExecutionWithoutLocalModel(t *testing.T) {
+	if lockedbuild.Enabled {
+		t.Skip("the locked build refuses Home mode")
+	}
 	const model = "gpt-5.3-codex"
 	modelDir, err := filepath.Abs("../../registry/models")
 	if err != nil {

@@ -23,12 +23,12 @@ const nsUserID = `{"device_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 func nsNativeHeaders(betas string) http.Header {
 	return http.Header{
-		"User-Agent":                  {"claude-cli/2.1.293 (external, cli)"},
+		"User-Agent":                  {"claude-cli/2.1.321 (external, cli)"},
 		"X-App":                       {"cli"},
 		"Anthropic-Beta":              {betas},
 		"X-Claude-Code-Session-Id":    {nsSessionID},
-		"X-Stainless-Package-Version": {"0.112.1"},
-		"X-Stainless-Runtime-Version": {"v26.3.0"},
+		"X-Stainless-Package-Version": {"0.128.0"},
+		"X-Stainless-Runtime-Version": {"v26.12.1"},
 		"X-Stainless-Os":              {"MacOS"},
 		"X-Stainless-Arch":            {"arm64"},
 	}
@@ -77,7 +77,11 @@ func nsNativePayload(fallbacks string) string {
 // nsCloakCfg turns the cloak on for the test credential, as the existing
 // applyCloaking tests do, so the dormant injection sites run.
 func nsCloakCfg() *config.Config {
-	return &config.Config{ClaudeKey: []config.ClaudeKey{{APIKey: "key-test", Cloak: &config.CloakConfig{}}}}
+	// Upstream v8.1.x injects the cloak's fallbacks only with
+	// upstream.claude.server-side-fallback on, so the control turns it on.
+	cfg := &config.Config{ClaudeKey: []config.ClaudeKey{{APIKey: "key-test", Cloak: &config.CloakConfig{}}}}
+	cfg.Claude.ServerSideFallback = true
+	return cfg
 }
 
 func nsCountLogs(hook *logtest.Hook, level log.Level, fragment string) int {

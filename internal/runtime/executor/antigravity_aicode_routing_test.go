@@ -14,6 +14,7 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -2274,6 +2275,9 @@ func TestAntigravityV1InternalDirectAndContinuationNeverLeakV1AlphaFields(t *tes
 }
 
 func TestAntigravityAICodeCreditsProbeIsolatedTransportAndContextPolicy(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, append(egress.BuiltinHosts(), "aicode.googleapis.com"))
 	resetAntigravityAICodeCaches()
 	t.Cleanup(resetAntigravityAICodeCaches)
 	t.Setenv("USE_AICODE", "")

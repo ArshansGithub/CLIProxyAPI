@@ -436,7 +436,7 @@ func applyThinkingDocCore(doc *ojson.Doc, docValid bool, sourceBody []byte, mode
 		if !hasThinkingConfig(callerConfig) {
 			callerConfig = extractThinkingConfigDoc(doc, docValid, providerFormat)
 		}
-		warnSuffixRewrite(providerFormat, model, callerConfig, config)
+		warnSuffixRewrite(providerKey, model, callerConfig, config)
 	} else {
 		config = sourceConfig
 		if !hasThinkingConfig(config) && !updatesChanged && modelInfoResolved && len(sourceBody) > 0 {
@@ -686,7 +686,7 @@ func applyUserDefinedModelDoc(doc *ojson.Doc, docValid bool, modelInfo *registry
 		if !hasThinkingConfig(callerConfig) && fromFormat != toFormat {
 			callerConfig = extractThinkingConfigDoc(doc, docValid, toFormat)
 		}
-		warnSuffixRewrite(toFormat, modelID, callerConfig, config)
+		warnSuffixRewrite(providerKey, modelID, callerConfig, config)
 	} else {
 		config = sourceConfig
 		if !hasThinkingConfig(config) {

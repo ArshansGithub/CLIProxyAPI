@@ -22,6 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
@@ -828,6 +829,9 @@ func startSIWCConnectCountingProxy(t *testing.T, hits *atomic.Int32) *httptest.S
 }
 
 func TestSIWCBindUsesAccountProxyPrecedence(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	t.Run("account_proxy_overrides_global_proxy", func(t *testing.T) {
 		store := newOAuthSessionStore(time.Minute)
 		replaceOAuthSessionStoreForTest(t, store)

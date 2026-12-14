@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
@@ -405,6 +406,9 @@ func TestIssue7785DirectCreditsAndPreparePathsRespectConfigAndDisabled(t *testin
 }
 
 func TestAntigravityRefreshTokenSingleFlightValidationAndProxyScoping(t *testing.T) {
+	// The egress gate is process-global and enforces from the first request;
+	// admit the provider hosts this test reaches through its fakes.
+	egress.SetConfigWithBuiltin(nil, egress.BuiltinHosts())
 	t.Run("rejects_empty_and_whitespace_access_token_without_persisting", func(t *testing.T) {
 		for _, tc := range []struct {
 			name string

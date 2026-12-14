@@ -1,3 +1,7 @@
+//go:build !locked
+
+// This test drives Home-mode config overlays through the Home test client. The locked build refuses
+// Home mode at startup, so it runs on the tagless build only.
 package cliproxy
 
 import (
