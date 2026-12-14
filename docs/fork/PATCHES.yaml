@@ -16,6 +16,16 @@
 #   drop:       the condition under which the patch leaves the stack
 #   note:       free text (optional)
 
+- subject: "lock: add GPT 6.2 Sol and Astra to the pinned catalogs"
+  layer: lock
+  upstream_pr: null
+  drop: "never while the locked build serves pinned model catalogs"
+  note: >-
+    Adds only gpt-6.2-sol and gpt-6.2-astra from router-for-me/models
+    2dabf2245baf2ec699a50b926b8b2c1dee7b6a47 to codex-team/plus/pro and the
+    Codex client catalog. Preserves all existing models and defaults, fixes
+    the source's Sol description naming Astra, and updates the snapshot hashes.
+
 # ---------------------------------------------------------------- picks -----
 
 - subjects:
