@@ -1217,70 +1217,6 @@
       ]
     },
     {
-      "id": "claude-sonnet-5-5",
-      "native_capabilities": {
-        "web_search": true
-      },
-      "object": "model",
-      "created": 1790553600,
-      "owned_by": "anthropic",
-      "type": "claude",
-      "display_name": "Claude Sonnet 5.5",
-      "description": "Anthropic's default Sonnet model: 1M context, adaptive thinking with effort low through max (default medium)",
-      "context_length": 1000000,
-      "max_completion_tokens": 128000,
-      "thinking": {
-        "zero_allowed": true,
-        "dynamic_allowed": true,
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ]
-    },
-    {
-      "id": "claude-haiku-5-5",
-      "native_capabilities": {
-        "web_search": true
-      },
-      "object": "model",
-      "created": 1791331200,
-      "owned_by": "anthropic",
-      "type": "claude",
-      "display_name": "Claude Haiku 5.5",
-      "description": "Anthropic's fastest model for high-volume, latency-sensitive classification, extraction, routing, and subagent tasks",
-      "context_length": 1000000,
-      "max_completion_tokens": 128000,
-      "thinking": {
-        "zero_allowed": true,
-        "dynamic_allowed": true,
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ]
-    },
-    {
       "id": "claude-opus-4-5-20251101",
       "object": "model",
       "created": 1761955200,
@@ -4112,7 +4048,10 @@
       ],
       "supportedOutputModalities": [
         "text"
-      ]
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
     },
     {
       "id": "gpt-6.2-astra",
@@ -4160,7 +4099,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4273,7 +4212,7 @@
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.1 Sol",
-      "version": "gpt-6.0",
+      "version": "gpt-6.1",
       "description": "Latest workhorse model for coding and everyday work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
@@ -4551,115 +4490,6 @@
       "supportedInputModalities": [
         "text",
         "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      }
-    },
-    {
-      "id": "gpt-6.2-astra",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Astra",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our most capable model for your hardest projects, from start to finish.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.2-sol",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Sol",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
-      "context_length": 500000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.3-astra",
-      "object": "model",
-      "created": 1797033600,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.3 Astra",
-      "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra for complex coding and professional work.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "modes": [
-          "ultra",
-          "persistent"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image",
-        "audio"
       ],
       "supportedOutputModalities": [
         "text"
@@ -4704,7 +4534,10 @@
       ],
       "supportedOutputModalities": [
         "text"
-      ]
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
     },
     {
       "id": "gpt-6.2-astra",
@@ -4752,7 +4585,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4865,7 +4698,7 @@
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.1 Sol",
-      "version": "gpt-6.0",
+      "version": "gpt-6.1",
       "description": "Latest workhorse model for coding and everyday work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
@@ -5143,115 +4976,6 @@
       "supportedInputModalities": [
         "text",
         "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      }
-    },
-    {
-      "id": "gpt-6.2-astra",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Astra",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our most capable model for your hardest projects, from start to finish.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.2-sol",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Sol",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
-      "context_length": 500000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.3-astra",
-      "object": "model",
-      "created": 1797033600,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.3 Astra",
-      "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra for complex coding and professional work.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "modes": [
-          "ultra",
-          "persistent"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image",
-        "audio"
       ],
       "supportedOutputModalities": [
         "text"
@@ -5296,7 +5020,10 @@
       ],
       "supportedOutputModalities": [
         "text"
-      ]
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
     },
     {
       "id": "gpt-6.2-astra",
@@ -5344,7 +5071,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -5457,7 +5184,7 @@
       "owned_by": "openai",
       "type": "openai",
       "display_name": "GPT 6.1 Sol",
-      "version": "gpt-6.0",
+      "version": "gpt-6.1",
       "description": "Latest workhorse model for coding and everyday work.",
       "context_length": 272000,
       "max_completion_tokens": 128000,
@@ -5735,115 +5462,6 @@
       "supportedInputModalities": [
         "text",
         "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      }
-    },
-    {
-      "id": "gpt-6.2-astra",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Astra",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our most capable model for your hardest projects, from start to finish.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.2-sol",
-      "object": "model",
-      "created": 1794942000,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.2 Sol",
-      "version": "gpt-6.2",
-      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
-      "context_length": 500000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image"
-      ],
-      "supportedOutputModalities": [
-        "text"
-      ],
-      "native_capabilities": {
-        "web_search": true
-      },
-      "support_configuration_update": true
-    },
-    {
-      "id": "gpt-6.3-astra",
-      "object": "model",
-      "created": 1797033600,
-      "owned_by": "openai",
-      "type": "openai",
-      "display_name": "GPT 6.3 Astra",
-      "version": "gpt-6.3",
-      "description": "GPT-6.3 Astra for complex coding and professional work.",
-      "context_length": 272000,
-      "max_completion_tokens": 128000,
-      "supported_parameters": [
-        "tools"
-      ],
-      "thinking": {
-        "levels": [
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "modes": [
-          "ultra",
-          "persistent"
-        ]
-      },
-      "supportedInputModalities": [
-        "text",
-        "image",
-        "audio"
       ],
       "supportedOutputModalities": [
         "text"
