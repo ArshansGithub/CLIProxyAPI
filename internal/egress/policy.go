@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -26,29 +25,29 @@ type Policy struct {
 	auditRefusals atomic.Int64
 }
 
-// NewPolicy builds a policy from config and the built-in provider host list,
-// taking the egress settings from cfg.Egress. SetConfig instead calls
+// NewPolicy builds a policy from cfg and the built-in provider host list,
+// taking the egress settings from cfg. SetConfig instead calls
 // NewPolicyWithEgress so a reload cannot widen mode or extra-allow.
-func NewPolicy(cfg *config.Config, builtin []string) *Policy {
-	var eg config.EgressConfig
+func NewPolicy(cfg ConfigSource, builtin []string) *Policy {
+	var eg Settings
 	if cfg != nil {
-		eg = cfg.Egress
+		eg = cfg.EgressSettings()
 	}
 	return NewPolicyWithEgress(cfg, builtin, eg)
 }
 
 // NewPolicyWithEgress builds a policy from cfg and builtin, but takes the mode
-// and the extra-allow list from eg rather than from cfg.Egress.
+// and the extra-allow list from eg rather than from cfg.
 //
 // Base-URL and proxy hosts still come from cfg: adding a provider at runtime is
 // ordinary use. Mode and extra-allow are different — they decide what the gate
 // refuses at all — so the caller supplies them and SetConfig pins them to the
 // values the process started with.
-func NewPolicyWithEgress(cfg *config.Config, builtin []string, eg config.EgressConfig) *Policy {
+func NewPolicyWithEgress(cfg ConfigSource, builtin []string, eg Settings) *Policy {
 	eg = eg.WithDefaults()
 	p := &Policy{hosts: map[string]struct{}{}, mode: eg.Mode}
 	add := func(raw string) {
-		if h := config.NormalizeEgressHost(raw); h != "" {
+		if h := NormalizeHost(raw); h != "" {
 			p.hosts[h] = struct{}{}
 		}
 	}
@@ -62,7 +61,7 @@ func NewPolicyWithEgress(cfg *config.Config, builtin []string, eg config.EgressC
 		add(h)
 	}
 	if cfg != nil {
-		for _, u := range append(configuredBaseURLs(cfg), configuredProxyURLs(cfg)...) {
+		for _, u := range cfg.EgressConfiguredURLs() {
 			if parsed, err := url.Parse(strings.TrimSpace(u)); err == nil {
 				add(parsed.Hostname())
 			}
@@ -81,7 +80,7 @@ func (p *Policy) HostCount() int { return len(p.hosts) }
 
 // Allowed reports whether host (with or without port, any case) is in the set.
 func (p *Policy) Allowed(host string) bool {
-	_, ok := p.hosts[config.NormalizeEgressHost(host)]
+	_, ok := p.hosts[NormalizeHost(host)]
 	return ok
 }
 
@@ -91,12 +90,12 @@ func (p *Policy) Check(host, site string) error {
 	if p.Allowed(host) {
 		return nil
 	}
-	if p.mode == config.EgressModeAudit {
+	if p.mode == ModeAudit {
 		p.auditRefusals.Add(1)
-		log.Warnf("egress audit: host %q would be refused (site=%s)", config.NormalizeEgressHost(host), site)
+		log.Warnf("egress audit: host %q would be refused (site=%s)", NormalizeHost(host), site)
 		return nil
 	}
-	err := fmt.Errorf("egress: host %q not permitted (site=%s, mode=%s)", config.NormalizeEgressHost(host), site, p.mode)
+	err := fmt.Errorf("egress: host %q not permitted (site=%s, mode=%s)", NormalizeHost(host), site, p.mode)
 	log.Errorf("%v", err)
 	return &refusal{msg: err.Error()}
 }
@@ -108,63 +107,3 @@ func (r *refusal) Is(target error) bool { return target == ErrNotPermitted }
 
 // AuditRefusals returns how many audit-mode refusals this policy has logged.
 func (p *Policy) AuditRefusals() int64 { return p.auditRefusals.Load() }
-
-// configuredBaseURLs collects every base-url field a user can set in config.
-// Extend this list when upstream adds a provider block with a base URL.
-func configuredBaseURLs(cfg *config.Config) []string {
-	var out []string
-	for _, e := range cfg.OpenAICompatibility {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.CodexKey {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.ClaudeKey {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.GeminiKey {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.InteractionsKey {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.VertexCompatAPIKey {
-		out = append(out, e.BaseURL)
-	}
-	for _, e := range cfg.XAIKey {
-		out = append(out, e.BaseURL)
-	}
-	return out
-}
-
-// configuredProxyURLs collects every proxy-url a user can set in config. A
-// forward proxy is where the socket actually goes, so its host must be
-// admitted like a base-url host. Per-credential proxy_url values in auth
-// files are not config and need egress.extra-allow.
-func configuredProxyURLs(cfg *config.Config) []string {
-	out := []string{cfg.ProxyURL}
-	for _, e := range cfg.ClaudeKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.CodexKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.GeminiKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.VertexCompatAPIKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.XAIKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.InteractionsKey {
-		out = append(out, e.ProxyURL)
-	}
-	for _, e := range cfg.OpenAICompatibility {
-		for _, k := range e.APIKeyEntries {
-			out = append(out, k.ProxyURL)
-		}
-	}
-	return out
-}

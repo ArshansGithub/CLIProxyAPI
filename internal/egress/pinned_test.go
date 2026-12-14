@@ -3,16 +3,14 @@ package egress
 import (
 	"strings"
 	"testing"
-
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
 // baseURLConfig builds a config whose only configured host is baseURL's.
-func baseURLConfig(mode, baseURL string, extra ...string) *config.Config {
-	cfg := &config.Config{}
-	cfg.Egress = config.EgressConfig{Mode: mode, ExtraAllow: extra}.WithDefaults()
-	cfg.OpenAICompatibility = []config.OpenAICompatibility{{Name: "or", BaseURL: baseURL}}
-	return cfg
+func baseURLConfig(mode, baseURL string, extra ...string) *fakeSource {
+	return &fakeSource{
+		settings: Settings{Mode: mode, ExtraAllow: extra}.WithDefaults(),
+		urls:     []string{baseURL},
+	}
 }
 
 // A reload must not be able to turn the gate fail-open. PUT /config.yaml can
@@ -21,12 +19,12 @@ func baseURLConfig(mode, baseURL string, extra ...string) *config.Config {
 func TestReloadCannotWeakenModeToAudit(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	out := captureLog(t, func() {
-		setConfigForTest(testConfig(config.EgressModeEnforce), builtin)
-		SetConfigWithBuiltin(testConfig(config.EgressModeAudit), builtin)
+		setConfigForTest(testConfig(ModeEnforce), builtin)
+		SetConfigWithBuiltin(testConfig(ModeAudit), builtin)
 	})
 
-	if got := Current().Mode(); got != config.EgressModeEnforce {
-		t.Errorf("mode after reload = %q, want it pinned to %q", got, config.EgressModeEnforce)
+	if got := Current().Mode(); got != ModeEnforce {
+		t.Errorf("mode after reload = %q, want it pinned to %q", got, ModeEnforce)
 	}
 	// logrus escapes the quotes inside msg=..., so match the unquoted parts.
 	for _, want := range []string{"ignoring config reload that set mode=", "audit", "pinned to"} {
@@ -44,8 +42,8 @@ func TestReloadCannotWeakenModeToAudit(t *testing.T) {
 func TestReloadCannotAddExtraAllowHosts(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	out := captureLog(t, func() {
-		setConfigForTest(testConfig(config.EgressModeEnforce), builtin)
-		SetConfigWithBuiltin(testConfig(config.EgressModeEnforce, "exfil.example.net"), builtin)
+		setConfigForTest(testConfig(ModeEnforce), builtin)
+		SetConfigWithBuiltin(testConfig(ModeEnforce, "exfil.example.net"), builtin)
 	})
 
 	if Current().Allowed("exfil.example.net") {
@@ -61,8 +59,8 @@ func TestReloadCannotAddExtraAllowHosts(t *testing.T) {
 func TestStartupExtraAllowSurvivesReload(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	captureLog(t, func() {
-		setConfigForTest(testConfig(config.EgressModeEnforce, "proxy.internal.example.com"), builtin)
-		SetConfigWithBuiltin(testConfig(config.EgressModeEnforce), builtin)
+		setConfigForTest(testConfig(ModeEnforce, "proxy.internal.example.com"), builtin)
+		SetConfigWithBuiltin(testConfig(ModeEnforce), builtin)
 	})
 
 	if !Current().Allowed("proxy.internal.example.com") {
@@ -75,12 +73,12 @@ func TestStartupExtraAllowSurvivesReload(t *testing.T) {
 func TestStartupAuditModeIsPinned(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	captureLog(t, func() {
-		setConfigForTest(testConfig(config.EgressModeAudit), builtin)
-		SetConfigWithBuiltin(testConfig(config.EgressModeEnforce), builtin)
+		setConfigForTest(testConfig(ModeAudit), builtin)
+		SetConfigWithBuiltin(testConfig(ModeEnforce), builtin)
 	})
 
-	if got := Current().Mode(); got != config.EgressModeAudit {
-		t.Errorf("mode after reload = %q, want it pinned to %q", got, config.EgressModeAudit)
+	if got := Current().Mode(); got != ModeAudit {
+		t.Errorf("mode after reload = %q, want it pinned to %q", got, ModeAudit)
 	}
 }
 
@@ -89,8 +87,8 @@ func TestStartupAuditModeIsPinned(t *testing.T) {
 func TestReloadStillAdmitsNewBaseURLHosts(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	captureLog(t, func() {
-		setConfigForTest(baseURLConfig(config.EgressModeEnforce, "https://openrouter.ai/api/v1"), builtin)
-		SetConfigWithBuiltin(baseURLConfig(config.EgressModeEnforce, "https://new-provider.example.com/v1"), builtin)
+		setConfigForTest(baseURLConfig(ModeEnforce, "https://openrouter.ai/api/v1"), builtin)
+		SetConfigWithBuiltin(baseURLConfig(ModeEnforce, "https://new-provider.example.com/v1"), builtin)
 	})
 
 	if !Current().Allowed("new-provider.example.com") {
@@ -102,8 +100,8 @@ func TestReloadStillAdmitsNewBaseURLHosts(t *testing.T) {
 func TestUnchangedReloadLogsNoPinWarning(t *testing.T) {
 	builtin := []string{"api.anthropic.com"}
 	out := captureLog(t, func() {
-		setConfigForTest(testConfig(config.EgressModeEnforce, "extra.example.com"), builtin)
-		SetConfigWithBuiltin(testConfig(config.EgressModeEnforce, "extra.example.com"), builtin)
+		setConfigForTest(testConfig(ModeEnforce, "extra.example.com"), builtin)
+		SetConfigWithBuiltin(testConfig(ModeEnforce, "extra.example.com"), builtin)
 	})
 
 	if strings.Contains(out, "ignoring config reload") {

@@ -5,7 +5,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -23,12 +22,12 @@ var current atomic.Pointer[Policy]
 // the live config on every reload.
 var (
 	startupEgressMu sync.Mutex
-	startupEgress   *config.EgressConfig
+	startupEgress   *Settings
 )
 
 // SetConfig rebuilds the process-wide policy from cfg and the built-in hosts.
 // Call it after config load and on every config reload.
-func SetConfig(cfg *config.Config) { SetConfigWithBuiltin(cfg, BuiltinHosts()) }
+func SetConfig(cfg ConfigSource) { SetConfigWithBuiltin(cfg, BuiltinHosts()) }
 
 // SetConfigWithBuiltin is SetConfig with an explicit built-in list (tests).
 //
@@ -36,10 +35,10 @@ func SetConfig(cfg *config.Config) { SetConfigWithBuiltin(cfg, BuiltinHosts()) }
 // Audit mode is fail-open — it lets an unlisted host through with a warning —
 // so it is logged at warn level: running in audit without meaning to is the one
 // way the gate can be silently absent, and it should be visible in the log.
-func SetConfigWithBuiltin(cfg *config.Config, builtin []string) {
+func SetConfigWithBuiltin(cfg ConfigSource, builtin []string) {
 	p := NewPolicyWithEgress(cfg, builtin, pinnedEgress(cfg))
 	current.Store(p)
-	if p.Mode() == config.EgressModeAudit {
+	if p.Mode() == ModeAudit {
 		log.Warnf("egress: mode=audit (fail-open) — %d hosts allowed", p.HostCount())
 	} else {
 		log.Infof("egress: mode=enforce — %d hosts allowed", p.HostCount())
@@ -75,10 +74,10 @@ func CheckURLString(raw, site string) error {
 // pinnedEgress returns the egress settings every policy build must use. The
 // first call records what the process started with; later calls get that same
 // value back, and a reload that tried to change it is logged and ignored.
-func pinnedEgress(cfg *config.Config) config.EgressConfig {
-	var incoming config.EgressConfig
+func pinnedEgress(cfg ConfigSource) Settings {
+	var incoming Settings
 	if cfg != nil {
-		incoming = cfg.Egress
+		incoming = cfg.EgressSettings()
 	}
 	incoming = incoming.WithDefaults()
 

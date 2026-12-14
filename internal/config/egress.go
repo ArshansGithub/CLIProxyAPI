@@ -2,15 +2,16 @@ package config
 
 import (
 	"fmt"
-	"net"
 	"strings"
+
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/egress"
 )
 
 const (
 	// EgressModeEnforce refuses connections to hosts outside the policy.
-	EgressModeEnforce = "enforce"
+	EgressModeEnforce = egress.ModeEnforce
 	// EgressModeAudit logs would-be refusals and lets the connection proceed.
-	EgressModeAudit = "audit"
+	EgressModeAudit = egress.ModeAudit
 )
 
 // EgressConfig controls the outbound host policy. See internal/egress.
@@ -50,16 +51,4 @@ func (c EgressConfig) Validate() error {
 }
 
 // NormalizeEgressHost lowercases, trims, and strips a port. Returns "" for empty input.
-func NormalizeEgressHost(raw string) string {
-	host := strings.ToLower(strings.TrimSpace(raw))
-	if host == "" {
-		return ""
-	}
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
-		host = host[1 : len(host)-1]
-	}
-	return strings.TrimSuffix(host, ".")
-}
+func NormalizeEgressHost(raw string) string { return egress.NormalizeHost(raw) }

@@ -4,15 +4,24 @@ import (
 	"errors"
 	"net/url"
 	"testing"
-
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
-func testConfig(mode string, extra ...string) *config.Config {
-	cfg := &config.Config{}
-	cfg.Egress = config.EgressConfig{Mode: mode, ExtraAllow: extra}.WithDefaults()
-	cfg.OpenAICompatibility = []config.OpenAICompatibility{{Name: "or", BaseURL: "https://openrouter.ai/api/v1"}}
-	return cfg
+// fakeSource stands in for *config.Config, which this package cannot import in
+// tests (config reaches the gate through proxyutil). The URL lists themselves
+// are covered in internal/config/egress_source_test.go.
+type fakeSource struct {
+	settings Settings
+	urls     []string
+}
+
+func (f *fakeSource) EgressSettings() Settings       { return f.settings }
+func (f *fakeSource) EgressConfiguredURLs() []string { return f.urls }
+
+func testConfig(mode string, extra ...string) *fakeSource {
+	return &fakeSource{
+		settings: Settings{Mode: mode, ExtraAllow: extra}.WithDefaults(),
+		urls:     []string{"https://openrouter.ai/api/v1"},
+	}
 }
 
 func TestPolicyAllowsBuiltinConfiguredLoopbackAndExtra(t *testing.T) {
@@ -88,26 +97,5 @@ func TestPolicyHostCountCoversLoopbackBuiltinAndExtra(t *testing.T) {
 	// No config at all is loopback only.
 	if got, want := NewPolicy(nil, nil).HostCount(), 3; got != want {
 		t.Fatalf("HostCount() for the empty policy = %d, want %d", got, want)
-	}
-}
-
-func TestPolicyAdmitsConfiguredProxyURLHosts(t *testing.T) {
-	cfg := testConfig("enforce")
-	cfg.ProxyURL = "socks5://global-proxy.example:1080"
-	cfg.ClaudeKey = []config.ClaudeKey{{APIKey: "k", ProxyURL: "http://claude-proxy.example:3128"}}
-	cfg.CodexKey = []config.CodexKey{{APIKey: "k", ProxyURL: "https://codex-proxy.example"}}
-	cfg.GeminiKey = []config.GeminiKey{{APIKey: "k", ProxyURL: "socks5h://gemini-proxy.example:1080"}}
-	cfg.VertexCompatAPIKey = []config.VertexCompatKey{{APIKey: "k", ProxyURL: "http://vertex-proxy.example"}}
-	cfg.XAIKey = []config.XAIKey{{APIKey: "k", ProxyURL: "http://xai-proxy.example"}}
-	cfg.InteractionsKey = []config.GeminiKey{{APIKey: "k", ProxyURL: "http://interactions-proxy.example"}}
-	cfg.OpenAICompatibility[0].APIKeyEntries = []config.OpenAICompatibilityAPIKey{{APIKey: "k", ProxyURL: "http://compat-proxy.example"}}
-	p := NewPolicy(cfg, nil)
-	for _, host := range []string{"global-proxy.example", "claude-proxy.example", "codex-proxy.example", "gemini-proxy.example", "vertex-proxy.example", "xai-proxy.example", "interactions-proxy.example", "compat-proxy.example"} {
-		if !p.Allowed(host) {
-			t.Errorf("configured proxy-url host %q should be admitted", host)
-		}
-	}
-	if p.Allowed("other-proxy.example") {
-		t.Error("unconfigured proxy host must not be admitted")
 	}
 }
