@@ -26,6 +26,19 @@
     Codex client catalog. Preserves all existing models and defaults, fixes
     the source's Sol description naming Astra, and updates the snapshot hashes.
 
+- subject: "lock: add GPT 6.3 Astra to the pinned catalogs"
+  layer: lock
+  upstream_pr: null
+  drop: "a rebase onto an upstream tag whose embedded catalogs carry gpt-6.3-astra"
+  note: >-
+    A scoped make refresh-models (REF=e8a41dbfb312acc3e7090a892a598ef59884ef0f
+    ONLY=gpt-6.3-astra): the codex-team/plus/pro rows and the Codex client row,
+    verbatim, no existing row changed. Scoped because the full remote catalogs
+    carry groups (copilot, google-ultra) and fields (thinking.modes) that need
+    code newer than v8.0.62, and change existing rows; the reasons are in
+    MODELS_VERSION. A rebase onto a tag whose embedded catalogs already carry
+    gpt-6.3-astra supersedes it.
+
 # ---------------------------------------------------------------- picks -----
 
 - subjects:
